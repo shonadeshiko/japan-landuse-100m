@@ -66,7 +66,7 @@ ul{padding-left:1.2em;margin:8px 0}li{margin:4px 0}
 <body>
 <header class="band"><div class="wrap head"><div>
 <h1>日本の土地利用を<wbr>100mで、<wbr>2021年から<wbr>2050年まで</h1>
-<p class="lede">国土数値情報の土地利用細分メッシュ（2021年）を出発点に、日本版SSPの4つの人口シナリオから作った2030・2040・2050年の土地利用を、全国100mのマスで切り替えて見られます。市街地の縮み方は2つの版（過去の実績に合わせた版と、旧版）を選べます。「左右に並べる」にすると、年・シナリオ・版を同じ場所で見比べられます。地点をクリックすると、そのマスの2021年と2050年の各シナリオの区分が出ます。</p>
+<p class="lede">国土数値情報の土地利用細分メッシュ（2021年）を出発点に、日本版SSPの4つの社会経済シナリオ（<a href="#ssp" onclick="document.getElementById('ssp').scrollIntoView({behavior:'smooth'});return false">SSPとは</a>）から作った2030・2040・2050年の土地利用を、全国100mのマスで切り替えて見られます。市街地の縮み方は2つの版（過去の実績に合わせた版と、旧版）を選べます。「左右に並べる」にすると、年・シナリオ・版を同じ場所で見比べられます。地点をクリックすると、そのマスの2021年と2050年の各シナリオの区分が出ます。</p>
 </div>
 <div class="figs" id="figs"></div>
 </div></header>
@@ -99,6 +99,22 @@ ul{padding-left:1.2em;margin:8px 0}li{margin:4px 0}
 <h2>全国の面積（km²、100m のマスで数えたもの）</h2>
 <p class="small">（ns）＝市街地の縮小率を過去の実績（2009→2021、人口が減った区画の純減）に合わせた版、（n）＝旧版（縮小率 0.15〜0.25）。</p>
 <div class="scroll"><table id="tbl"></table></div>
+</div></section>
+
+<section class="band" id="ssp" style="padding-top:0"><div class="wrap">
+<h2>SSPシナリオとは</h2>
+<p>SSP（共有社会経済経路、Shared Socioeconomic Pathways）は、気候変動の研究のために国際的に作られた、21世紀の社会と経済の進み方の筋書きです。人口・経済成長・技術・国際協調・土地利用の規制などを組み合わせた5つの筋書き（SSP1〜SSP5）があり、温室効果ガスの排出や気温の上がり方とは別に、「社会がどちらに進むか」を表します（O'Neill et al. 2017）。</p>
+<p><b>日本版SSP</b>は、国立環境研究所などが全球のSSPを日本向けに具体化したもので、都市の形（コンパクトか、大都市への集中か）や地方の人口の行方などを日本の文脈で書き直し、市区町村別・1kmの人口の将来推計も公開されています（Chen et al. 2020、松橋・高橋 2020）。この地図は、その1kmの人口と叙述を使い、4つのシナリオ（SSP1・2・3・5）で土地利用を描いています。SSP4（格差）は扱っていません。</p>
+<div class="scroll"><table>
+<thead><tr><th>シナリオ</th><th>どんな社会か（日本版SSPの叙述の要約）</th><th class="n">2050年の人口</th><th>この地図での土地利用の違い</th></tr></thead>
+<tbody>
+<tr><td><b>SSP1</b><br>持続可能</td><td>拠点連携型（コンパクト＋ネットワーク）の都市。国内農業が活性化し、耕作放棄地は減る。森林の適切な管理が進み、土地利用の規制は強い。</td><td class="n">約1億1,000万人</td><td>耕作放棄の速さを今の趨勢の0.5倍に。自然公園の中と、駅から2kmより遠い所には新しい市街地を出さない。自然公園の中の森林は変えない。</td></tr>
+<tr><td><b>SSP2</b><br>中庸</td><td>これまでの趨勢が続く。技術・経済・規制は中程度。</td><td class="n">約1億600万人</td><td>耕作放棄の速さは今の趨勢のまま（都道府県ごとに荒廃農地の統計に合わせた速さ）。</td></tr>
+<tr><td><b>SSP3</b><br>地域分断</td><td>地方の集落が消え、人が大都市へ流れる。環境政策の優先度は低く、土地や森林を管理する担い手がいなくなる。</td><td class="n">約9,700万人</td><td>耕作放棄の速さを1.5倍に。人口が減った区画の市街地が荒地に変わる速さも最も速い。</td></tr>
+<tr><td><b>SSP5</b><br>化石燃料に頼る発展</td><td>経済成長を優先し、東京圏などへの集中が進む。人工のインフラと輸入に頼る。</td><td class="n">約1億1,500万人</td><td>市街地の量を1.05倍に。耕作放棄は、平らな所で0.5倍、傾斜の急な所で1.5倍に。</td></tr>
+</tbody></table></div>
+<p class="small">2050年の人口は、この地図の計算に使った日本版SSPの1km人口の全国の合計です（2020年の国勢調査は約1億2,600万人）。どのシナリオでも、市街地・農地の量は人口から決め、場所は1976〜2021年の国土数値情報の変化から学習しています。表の倍率（0.5倍・1.5倍など）は文献から直接出てくる値ではなく、叙述の方向に合わせて置いた仮の値で、別に感度分析で幅を確かめています。市街地の縮み方の2つの版（実績・旧）は、4つのシナリオのすべてにあります。</p>
+<p class="small">文献: O'Neill, B.C. et al. 2017. The roads ahead: Narratives for shared socioeconomic pathways describing world futures in the 21st century. <i>Global Environmental Change</i> 42:169–180（<a href="https://doi.org/10.1016/j.gloenvcha.2015.01.004">doi:10.1016/j.gloenvcha.2015.01.004</a>）／ Chen, H. et al. 2020. Adapting global shared socio-economic pathways for national scenarios in Japan. <i>Sustainability Science</i> 15:985–1000（<a href="https://doi.org/10.1007/s11625-019-00780-y">doi:10.1007/s11625-019-00780-y</a>）／ 松橋啓介・高橋潔 2020. 日本版SSP（社会経済シナリオ）の叙述とイメージ. 国立環境研究所 Discussion Paper 2020-03（<a href="https://www.nies.go.jp/social/publications/dp/pdf/2020_3.pdf">PDF</a>）／ 国立環境研究所 気候変動適応情報プラットフォーム 日本版SSP 人口推計（<a href="https://adaptation-platform.nies.go.jp/data/socioeconomic/">データ</a>）</p>
 </div></section>
 
 <section class="band" style="padding-top:0"><div class="wrap panel">
