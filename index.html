@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>日本の土地利用 100m 2021→2050（日本版SSP）</title>
+<meta name="description" content="国土数値情報の土地利用細分メッシュ（2021）を出発点に、日本版SSPの4つのシナリオで2030・2040・2050年の土地利用を全国100mで切り替えて見るWeb地図。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@400;500;700;900&display=swap" rel="stylesheet">
+<link href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" rel="stylesheet">
+<script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0c1519);--panel:light-dark(#eff3f3,#14232a);--ink:light-dark(#13201f,#e4eeee);--mute:light-dark(#53625f,#9db0b0);--line:light-dark(#d3dcdc,#28393f);--acc:light-dark(#1d566c,#7fc4cf)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.65 "Zen Kaku Gothic New",system-ui,sans-serif;overflow-x:clip}
+/* 全セクションで同じ幅・同じ左右の余白（kanto-landuse-map・infiltration-map と同じ作り） */
+:root{--page:1400px;--gut:clamp(12px,2.5vw,40px)}
+.band{padding:clamp(20px,3.5vw,48px) var(--gut)}
+.wrap{max-width:var(--page);margin:0 auto}
+h1,.lede{word-break:keep-all;overflow-wrap:anywhere}
+h1{font-size:clamp(24px,3vw,42px);line-height:1.2;margin:0 0 14px;font-weight:900;text-wrap:balance}
+h2{font-size:22px;line-height:1.25;margin:0 0 12px;font-weight:700;word-break:keep-all;overflow-wrap:anywhere}
+.lede{font-size:clamp(15px,1.25vw,17px);max-width:46em;margin:0;word-break:auto-phrase}
+.head{display:grid;grid-template-columns:minmax(0,1fr);gap:20px 48px;align-items:center}
+.figs{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px 28px}
+.figs div{display:flex;flex-direction:column;gap:2px}.figs b{font-size:clamp(24px,2.2vw,30px);line-height:1.1;font-weight:900;color:var(--acc);white-space:nowrap;font-variant-numeric:tabular-nums}.figs span{font-size:13px;line-height:1.45;color:var(--mute)}
+@media(min-width:1100px){.head{grid-template-columns:minmax(0,1.7fr) minmax(280px,1fr)}.figs{grid-template-columns:minmax(0,1fr);border-left:1px solid var(--line);padding-left:28px}}
+.mapband{padding:0 var(--gut)}
+.bar{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;max-width:var(--page);margin:0 auto 8px}
+.grp{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+.grp>span{font-size:13px;color:var(--mute)}
+.seg{display:flex;flex-wrap:wrap;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.seg button{font:inherit;font-size:15px;min-height:44px;padding:0 12px;border:0;background:var(--panel);color:var(--ink);cursor:pointer;white-space:nowrap}
+.seg button+button{border-left:1px solid var(--line)}
+.seg button[aria-pressed=true]{background:var(--acc);color:light-dark(#fff,#0c1519);font-weight:700}
+.seg button:disabled{opacity:.4;cursor:default}
+@media(max-width:700px){.grp,.seg{width:100%}.seg button{flex:1 1 auto;padding:0 8px;font-size:14px}}
+button:focus-visible,input:focus-visible{outline:3px solid #d8b365;outline-offset:2px}
+label.chk{display:flex;gap:6px;align-items:center;font-size:15px;min-height:44px;padding:0 6px}
+input[type=range]{width:120px;flex:none;accent-color:#1d566c}
+/* 地図は 1 枚か、左右 2 枚（狭い画面では上下）。年・シナリオのボタンは地図ごと */
+.maps{max-width:var(--page);margin:0 auto;display:grid;grid-template-columns:minmax(0,1fr);gap:8px 14px}
+.maps.two{grid-template-columns:repeat(2,minmax(0,1fr))}
+.col .bar{max-width:none}
+.sidelab{font-size:14px;font-weight:700;color:var(--acc);min-width:1.5em}
+.maps:not(.two) .sidelab{display:none}
+.sidelab .nar{display:none}
+.mp{height:min(76vh,860px);min-height:420px;border:1px solid var(--line);border-radius:12px;overflow:hidden}
+@media(max-width:600px){.mp{height:68vh}}
+@media(max-width:700px){.maps.two{grid-template-columns:minmax(0,1fr)}.maps.two .mp{height:46vh;min-height:280px}.sidelab .wid{display:none}.sidelab .nar{display:inline}}
+.legend{max-width:var(--page);margin:10px auto 0;display:flex;flex-wrap:wrap;gap:6px 16px;font-size:14px}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.legend i{display:inline-block;width:16px;height:16px;border-radius:3px;border:1px solid rgb(0 0 0/.15)}
+.note{max-width:var(--page);margin:6px auto 0;font-size:13px;color:var(--mute)}
+.maplibregl-popup-content{font:13px/1.5 "Zen Kaku Gothic New",system-ui,sans-serif;color:#13201f;padding:10px 12px}
+.maplibregl-popup-content table{border-collapse:collapse}.maplibregl-popup-content td{padding:2px 6px;border-bottom:1px solid #e3e8e8}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{border-bottom:1px solid var(--line);padding:7px 6px;text-align:left;vertical-align:top}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.scroll{overflow-x:auto}
+.panel{background:var(--panel);border-radius:12px;padding:18px 20px}
+ul{padding-left:1.2em;margin:8px 0}li{margin:4px 0}
+.small{font-size:13px;color:var(--mute)}
+</style>
+</head>
+<body>
+<header class="band"><div class="wrap head"><div>
+<h1>日本の土地利用を<wbr>100mで、<wbr>2021年から<wbr>2050年まで</h1>
+<p class="lede">国土数値情報の土地利用細分メッシュ（2021年）を出発点に、日本版SSPの4つの人口シナリオから作った2030・2040・2050年の土地利用を、全国100mのマスで切り替えて見られます。市街地の縮み方は2つの版（過去の実績に合わせた版と、旧版）を選べます。「左右に並べる」にすると、年・シナリオ・版を同じ場所で見比べられます。地点をクリックすると、そのマスの2021年と2050年の各シナリオの区分が出ます。</p>
+</div>
+<div class="figs" id="figs"></div>
+</div></header>
+
+<section class="mapband" aria-label="地図">
+<div class="bar">
+<div class="grp"><span>地図</span><div class="seg" id="g_k" role="group" aria-label="地図の種類"><button data-v="lu" aria-pressed="true">土地利用</button><button data-v="chg" aria-pressed="false">2021年からの変化</button></div></div>
+<div class="grp"><span>表示</span><div class="seg" id="g_m" role="group" aria-label="地図の枚数"><button data-v="1" aria-pressed="true">1枚</button><button data-v="2" aria-pressed="false">左右に並べる</button></div></div>
+<label class="chk">濃さ <input type="range" id="alpha" min="0.2" max="1" step="0.05" value="0.85" aria-label="土地利用の層の濃さ"></label>
+</div>
+<div class="maps" id="maps">
+<div class="col" id="col0">
+<div class="bar"><span class="sidelab"><span class="wid">左</span><span class="nar">上</span></span>
+<div class="grp"><span>年</span><div class="seg" id="g_y0" role="group" aria-label="年"></div></div>
+<div class="grp"><span>シナリオ</span><div class="seg" id="g_s0" role="group" aria-label="シナリオ"></div></div>
+<div class="grp"><span>市街地の縮み方</span><div class="seg" id="g_v0" role="group" aria-label="市街地の縮み方の版"></div></div></div>
+<div id="map" class="mp"></div></div>
+<div class="col" id="col1" hidden>
+<div class="bar"><span class="sidelab"><span class="wid">右</span><span class="nar">下</span></span>
+<div class="grp"><span>年</span><div class="seg" id="g_y1" role="group" aria-label="右の地図の年"></div></div>
+<div class="grp"><span>シナリオ</span><div class="seg" id="g_s1" role="group" aria-label="右の地図のシナリオ"></div></div>
+<div class="grp"><span>市街地の縮み方</span><div class="seg" id="g_v1" role="group" aria-label="右の地図の市街地の縮み方の版"></div></div></div>
+<div id="map2" class="mp"></div></div>
+</div>
+<div class="legend" id="legend"></div>
+<p class="note" id="lnote"></p>
+</section>
+
+<section class="band"><div class="wrap">
+<h2>全国の面積（km²、100m のマスで数えたもの）</h2>
+<p class="small">（ns）＝市街地の縮小率を過去の実績（2009→2021、人口が減った区画の純減）に合わせた版、（n）＝旧版（縮小率 0.15〜0.25）。</p>
+<div class="scroll"><table id="tbl"></table></div>
+</div></section>
+
+<section class="band" style="padding-top:0"><div class="wrap panel">
+<h2>この地図で言えること・言えないこと</h2>
+<ul>
+<li><b>2030〜2050年は予測ではなくシナリオ</b>です。日本版SSPの1km人口から市街地・農地などの量を決め、国土数値情報（1976〜2021年の7期間）の変化から場所の変わりやすさを学習して、100mのマスに配置しました。</li>
+<li>区分は5つ（市街地・農地・荒地・森林・固定）にまとめています。固定は水域・道路・鉄道など、シナリオで変えないマスです。荒地と森林の行き来は、判読のゆれを除くため10kmの区画ごとの純変化だけを残しています。</li>
+<li><b>市街地の縮み方は2つの版</b>があります。実績版は、人口が減った区画でも過去12年に市街地がほとんど減らなかったこと（純減は超過分の約1%／10年）に合わせた版で、市街地はほぼ横ばいです。旧版は超過分の15〜25%／10年が荒地に変わる仮置きで、速すぎる可能性が高いものです。実際はその間にあると考えられます。</li>
+<li>竹林は100mの地図には入っていません（10mの版だけ）。気候の影響も入っていません。</li>
+</ul>
+<p class="small">出典: 国土交通省 国土数値情報 土地利用細分メッシュ（L03-b、1976〜2021）、国立環境研究所 日本版SSP 1km人口、農林水産省 荒廃農地の統計、総務省 国勢調査 ほかを加工。背景は国土地理院 淡色地図。タイルは Web メルカトル（EPSG:3857）、z<span id="mz"></span> まで。<span id="made"></span></p>
+</div></section>
+
+<script>
+{
+const esc=t=>String(t).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const hadHash=!!location.hash;let kind="lu",M=null,alpha=0.85,popup=null,two=false,lock=false;const tiles={};
+// P[0]＝左（1枚のときはこれだけ）、P[1]＝右。年・シナリオは地図ごとに持つ
+const P=[{id:"map",i:0,year:"2050",ssp:"SSP2",ver:"ns",map:null,ready:false},{id:"map2",i:1,year:"2050",ssp:"SSP2",ver:"n",map:null,ready:false}];
+const narrow=()=>matchMedia("(max-width:700px)").matches;
+function mkMap(p,hash,view){const m=new maplibregl.Map({container:p.id,center:view?view.center:[137.5,37.5],zoom:view?view.zoom:5,minZoom:5,hash,maxZoom:17,attributionControl:{compact:true},
+ style:{version:8,sources:{pale:{type:"raster",tiles:["https://cyberjapandata.gsi.go.jp/xyz/pale/{z}/{x}/{y}.png"],tileSize:256,maxzoom:18,
+  attribution:'背景: <a href="https://maps.gsi.go.jp/development/ichiran.html">国土地理院 淡色地図</a>'}},layers:[{id:"pale",type:"raster",source:"pale"}]}});
+ m.addControl(new maplibregl.NavigationControl({showCompass:false}),"top-right");
+ m.addControl(new maplibregl.ScaleControl({unit:"metric"}),"bottom-left");
+ m.on("click",e=>clickAt(m,e));m.getCanvas().style.cursor="crosshair";
+ // 出典の欄は最初は閉じておく（2 枚並べると幅が狭く、開いたままだと地図の下を隠す。i を押すと開く）
+ m.once("idle",()=>m.getContainer().querySelector(".maplibregl-ctrl-attrib")?.classList.remove("maplibregl-compact-show"));
+ // もう片方の地図を同じ位置・ズームに合わせる（並べているときだけ）
+ m.on("move",()=>{if(lock||!two)return;const o=P[1-p.i].map;if(!o)return;lock=true;o.jumpTo({center:m.getCenter(),zoom:m.getZoom()});lock=false});
+ p.map=m;return m}
+const whenStyle=m=>new Promise(r=>m.isStyleLoaded()?r():m.once("load",r));
+mkMap(P[0],true);
+const key=p=>kind==="chg"?(p.year==="2021"?null:`c_${p.ver}_${p.ssp}_${p.year}`):(p.year==="2021"?"base2021":`${p.ver}_${p.ssp}_${p.year}`);
+const lab=p=>{const k=key(p);return k?(M.layers.find(l=>l.key===k)||{label:k}).label:"2021年（変化の地図では、年を2030〜2050から選んでください）"};
+const url=k=>new URL(`${M.tilebase||""}${k}/{z}/{x}/{y}.png`,location.href).href.replace("%7Bz%7D","{z}").replace("%7Bx%7D","{x}").replace("%7By%7D","{y}");
+function show(p){
+ for(const b of document.querySelectorAll(`#g_y${p.i} button`)){b.setAttribute("aria-pressed",b.dataset.v===p.year);b.disabled=kind==="chg"&&b.dataset.v==="2021"}
+ for(const b of document.querySelectorAll(`#g_s${p.i} button`)){b.setAttribute("aria-pressed",p.year!=="2021"&&b.dataset.v===p.ssp);b.disabled=p.year==="2021"}
+ for(const b of document.querySelectorAll(`#g_v${p.i} button`)){b.setAttribute("aria-pressed",p.year!=="2021"&&b.dataset.v===p.ver);b.disabled=p.year==="2021"}
+ if(p.ready)setSrc(p);note()}
+function note(){const tail=kind==="chg"?`色の無いところは2021年から変わらないマス（と対象外）。z${M.maxzoom}より拡大すると画素が大きく見えます。`:`色の無いところは対象外（区分の無いマス、海）。z${M.maxzoom}より拡大すると画素が大きく見えます。`;
+ const [a,b]=narrow()?["上","下"]:["左","右"];
+ document.getElementById("lnote").textContent=two?`${a}: ${lab(P[0])} ／ ${b}: ${lab(P[1])}。どちらを動かしても、もう片方が同じ場所に動きます。${tail}`:`表示中: ${lab(P[0])}。${tail}`}
+// 層の切り替えは、ソースと層を作り直す（setTiles では新しいタイルを読みに行かなかった）
+function setSrc(p){const map=p.map,k=key(p);if(map.getLayer("lu"))map.removeLayer("lu");if(map.getSource("lu"))map.removeSource("lu");if(!k)return;
+ map.addSource("lu",{type:"raster",tiles:[url(k)],tileSize:256,minzoom:M.minzoom,maxzoom:M.maxzoom,attribution:"土地利用: 国土数値情報・日本版SSP を加工"});
+ map.addLayer({id:"lu",type:"raster",source:"lu",paint:{"raster-opacity":alpha,"raster-resampling":"nearest","raster-fade-duration":0}})}
+async function setMode(t){two=t;
+ for(const b of document.querySelectorAll("#g_m button"))b.setAttribute("aria-pressed",b.dataset.v===(t?"2":"1"));
+ document.getElementById("col1").hidden=!t;document.getElementById("maps").classList.toggle("two",t);
+ const m0=P[0].map;m0.resize();
+ if(t){const view={center:m0.getCenter(),zoom:m0.getZoom()};
+  if(!P[1].map){   // 初めて並べるとき: 右に同じ年・シナリオのもう一方の版
+   P[1].year=P[0].year;P[1].ssp=P[0].ssp;P[1].ver=P[0].ver==="ns"?"n":"ns";
+   mkMap(P[1],false,view);show(P[1]);await whenStyle(P[1].map);P[1].ready=true;show(P[1])}
+  else{P[1].map.resize();P[1].map.jumpTo(view)}}
+ note()}
+function lonlat2px(lng,lat,z){const n=2**z,x=(lng+180)/360*n,r=lat*Math.PI/180,y=(1-Math.log(Math.tan(r)+1/Math.cos(r))/Math.PI)/2*n;
+ return[Math.floor(x),Math.floor(y),Math.floor((x%1)*256),Math.floor((y%1)*256)]}
+function tile(k,z,x,y){const id=`${k}/${z}/${x}/${y}`;if(!tiles[id])tiles[id]=new Promise(r=>{const i=new Image();
+ i.onload=()=>{const c=document.createElement("canvas");c.width=256;c.height=256;const g=c.getContext("2d",{willReadFrequently:true});g.drawImage(i,0,0);r(g)};
+ i.onerror=()=>r(null);i.src=`${M.tilebase||""}${id}.png`});return tiles[id]}
+async function clickAt(map,e){const{lng,lat}=e.lngLat,z=M.maxzoom,[x,y,px,py]=lonlat2px(lng,lat,z);
+ if(popup)popup.remove();popup=new maplibregl.Popup({maxWidth:"320px"}).setLngLat(e.lngLat).setHTML("読み込み中…").addTo(map);const my=popup;
+ const pv=P.find(q=>q.map===map)||P[0],v=pv.ver,ck=kind==="chg";
+ const show_=ck?["SSP1","SSP2","SSP3","SSP5"].map(s=>`c_${v}_${s}_2050`):["base2021",...["SSP1","SSP2","SSP3","SSP5"].map(s=>`${v}_${s}_2050`)],out=[];
+ const NM=ck?M.cnames:M.names,CL=ck?M.ccolors:M.colors;
+ for(const k of show_){const g=await tile(k,z,x,y);let lb="—",col="transparent";
+  if(g){const d=g.getImageData(px,py,1,1).data;if(d[3]>0){const hex="#"+[d[0],d[1],d[2]].map(v=>v.toString(16).padStart(2,"0")).join("");
+   const i=CL.indexOf(hex);lb=i>=0?NM[i]:hex;col=hex}else if(ck)lb="変化なし"}
+  out.push([M.layers.find(l=>l.key===k).label,lb,col])}
+ if(my!==popup)return;
+ popup.setHTML(`<div style="color:#53625f">北緯 ${lat.toFixed(5)}° 東経 ${lng.toFixed(5)}°（z${z} の画素）</div><table>`+
+  out.map(([a,b,c])=>`<tr><td>${esc(a)}</td><td><i style="display:inline-block;width:10px;height:10px;border-radius:2px;background:${c};margin-right:4px"></i>${esc(b)}</td></tr>`).join("")+"</table>")}
+fetch("meta.json",{cache:"no-cache"}).then(r=>r.json()).then(async m=>{M=m;
+ for(const p of P){
+  document.getElementById("g_y"+p.i).innerHTML=["2021","2030","2040","2050"].map(v=>`<button data-v="${v}" aria-pressed="false">${v}</button>`).join("");
+  document.getElementById("g_s"+p.i).innerHTML=["SSP1","SSP2","SSP3","SSP5"].map(v=>`<button data-v="${v}" aria-pressed="false">${v}</button>`).join("");
+  document.getElementById("g_y"+p.i).onclick=e=>{const b=e.target.closest("button");if(b){p.year=b.dataset.v;show(p)}};
+  document.getElementById("g_v"+p.i).innerHTML=Object.entries(M.versions).map(([k,v])=>`<button data-v="${k}" aria-pressed="false">${k==="ns"?"実績":"旧"}</button>`).join("");
+  document.getElementById("g_v"+p.i).onclick=e=>{const b=e.target.closest("button");if(b&&!b.disabled){p.ver=b.dataset.v;show(p)}};
+  document.getElementById("g_s"+p.i).onclick=e=>{const b=e.target.closest("button");if(b&&!b.disabled){p.ssp=b.dataset.v;show(p)}}}
+ document.getElementById("g_m").onclick=e=>{const b=e.target.closest("button");if(b&&(b.dataset.v==="2")!==two)setMode(b.dataset.v==="2")};
+ addEventListener("resize",()=>{if(two)note()});
+ const legend=()=>{const[N,C]=kind==="chg"?[M.cnames,M.ccolors]:[M.names,M.colors];
+  document.getElementById("legend").innerHTML=N.map((n,i)=>`<span><i style="background:${C[i]}"></i>${esc(n)}</span>`).join("")};legend();
+ document.getElementById("g_k").onclick=e=>{const b=e.target.closest("button");if(!b||b.dataset.v===kind)return;kind=b.dataset.v;
+  for(const x of document.querySelectorAll("#g_k button"))x.setAttribute("aria-pressed",x.dataset.v===kind);
+  for(const p of P){if(kind==="chg"&&p.year==="2021")p.year="2050";if(p.map)show(p)}legend()};
+ const R=M.table.rows,H=Object.keys(R);
+ document.getElementById("tbl").innerHTML=`<thead><tr><th>区分</th>${H.map(h=>`<th class="n">${esc(h)}</th>`).join("")}</tr></thead><tbody>`+
+  M.names.map((n,i)=>`<tr><td>${esc(n)}</td>${H.map(h=>`<td class="n">${R[h][i].toLocaleString()}</td>`).join("")}</tr>`).join("")+"</tbody>";
+ const pc=(h,i)=>(R[h][i]/R["2021"][i]-1)*100,f=v=>(v<0?"−":"+")+Math.abs(v).toFixed(1);
+ document.getElementById("figs").innerHTML=[[`${f(pc("2050 SSP2（ns）",0))}〜${f(pc("2050 SSP3（ns）",0))}%`,"市街地、2021→2050（SSP2〜SSP3、実績版）"],
+  [`${f(pc("2050 SSP2（n）",0))}〜${f(pc("2050 SSP3（n）",0))}%`,"市街地、同（旧版）"],
+  [`${f(pc("2050 SSP2（ns）",1))}〜${f(pc("2050 SSP3（ns）",1))}%`,"農地、2021→2050（SSP2〜SSP3）"]].map(([a,b])=>`<div><b>${esc(a)}</b><span>${esc(b)}</span></div>`).join("");
+ document.getElementById("made").textContent=`${M.made} 作成。`;document.getElementById("mz").textContent=M.maxzoom;
+ show(P[0]);
+ await whenStyle(P[0].map);   // loaded() はタイルの読み込み中に false になるので、スタイルの読み込みで判定する
+ P[0].ready=true;show(P[0]);
+ if(!hadHash)P[0].map.fitBounds([[128.5,30.5],[146,45.6]],{padding:8,animate:false})});
+document.getElementById("alpha").oninput=e=>{alpha=+e.target.value;for(const p of P)if(p.map&&p.map.getLayer("lu"))p.map.setPaintProperty("lu","raster-opacity",alpha)};
+}
+</script>
+</body>
+</html>
