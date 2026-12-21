@@ -133,7 +133,7 @@ ul{padding-left:1.2em;margin:8px 0}li{margin:4px 0}
 const esc=t=>String(t).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const hadHash=!!location.hash;let kind="lu",M=null,alpha=0.85,popup=null,two=false,lock=false;const tiles={};
 // P[0]＝左（1枚のときはこれだけ）、P[1]＝右。年・シナリオは地図ごとに持つ
-const P=[{id:"map",i:0,year:"2050",ssp:"SSP2",ver:"ns",map:null,ready:false},{id:"map2",i:1,year:"2050",ssp:"SSP2",ver:"n",map:null,ready:false}];
+const P=[{id:"map",i:0,year:"2050",ssp:"SSP2",ver:"ns",map:null,ready:false,cur:null,want:null},{id:"map2",i:1,year:"2050",ssp:"SSP2",ver:"n",map:null,ready:false,cur:null,want:null}];
 const narrow=()=>matchMedia("(max-width:700px)").matches;
 function mkMap(p,hash,view){const m=new maplibregl.Map({container:p.id,center:view?view.center:[137.5,37.5],zoom:view?view.zoom:5,minZoom:5,hash,maxZoom:17,attributionControl:{compact:true},
  style:{version:8,sources:{pale:{type:"raster",tiles:["https://cyberjapandata.gsi.go.jp/xyz/pale/{z}/{x}/{y}.png"],tileSize:256,maxzoom:18,
@@ -159,10 +159,32 @@ function show(p){
 function note(){const tail=kind==="chg"?`色の無いところは2021年から変わらないマス（と対象外）。z${M.maxzoom}より拡大すると画素が大きく見えます。`:`色の無いところは対象外（区分の無いマス、海）。z${M.maxzoom}より拡大すると画素が大きく見えます。`;
  const [a,b]=narrow()?["上","下"]:["左","右"];
  document.getElementById("lnote").textContent=two?`${a}: ${lab(P[0])} ／ ${b}: ${lab(P[1])}。どちらを動かしても、もう片方が同じ場所に動きます。${tail}`:`表示中: ${lab(P[0])}。${tail}`}
-// 層の切り替えは、ソースと層を作り直す（setTiles では新しいタイルを読みに行かなかった）
-function setSrc(p){const map=p.map,k=key(p);if(map.getLayer("lu"))map.removeLayer("lu");if(map.getSource("lu"))map.removeSource("lu");if(!k)return;
- map.addSource("lu",{type:"raster",tiles:[url(k)],tileSize:256,minzoom:M.minzoom,maxzoom:M.maxzoom,attribution:"土地利用: 国土数値情報・日本版SSP を加工"});
- map.addLayer({id:"lu",type:"raster",source:"lu",paint:{"raster-opacity":alpha,"raster-resampling":"nearest","raster-fade-duration":0}})}
+// 層の切り替え: 今の層は消さずに、新しい層を見えない状態（不透明度 0）で読み込み、そろってから差し替える。
+// あわせて、前後の年を見えない層として先に読み込んでおく（地図を動かしている間は止める）
+const BOUNDS=[122.69,23.88,154.34,45.59];   // タイルのある範囲（z10 のタイルの外周）。外側のタイルは取りに行かない
+const sid=k=>"lu_"+k;
+const luIds=map=>map.getStyle().layers.map(l=>l.id).filter(id=>id.startsWith("lu_"));
+function ensure(map,k){const id=sid(k);
+ if(!map.getSource(id))map.addSource(id,{type:"raster",tiles:[url(k)],tileSize:256,minzoom:M.minzoom,maxzoom:M.maxzoom,bounds:BOUNDS,attribution:"土地利用: 国土数値情報・日本版SSP を加工"});
+ if(!map.getLayer(id))map.addLayer({id,type:"raster",source:id,paint:{"raster-opacity":0,"raster-resampling":"nearest","raster-fade-duration":0}});
+ return id}
+// 先に読み込んでおく層: 同じシナリオ・版の前後の年
+function neighbors(p){const ys=kind==="chg"?["2030","2040","2050"]:["2021","2030","2040","2050"],i=ys.indexOf(p.year);
+ return [ys[i-1],ys[i+1]].filter(Boolean).map(y=>key({...p,year:y})).filter(Boolean)}
+function prune(p){const keep=new Set([p.cur,p.want,...neighbors(p)].filter(Boolean).map(sid));
+ for(const id of luIds(p.map))if(!keep.has(id)){p.map.removeLayer(id);p.map.removeSource(id)}}
+function prefetch(p){if(p.map.isMoving())return;for(const k of neighbors(p)){const id=ensure(p.map,k);p.map.setLayoutProperty(id,"visibility","visible")}}
+// 地図を動かしている間は先読みの層を止め（表示中の層の読み込みを優先）、止まったら再開する
+function hidePrefetch(p){for(const id of luIds(p.map))if(id!==sid(p.cur)&&id!==sid(p.want))p.map.setLayoutProperty(id,"visibility","none")}
+function setSrc(p){const map=p.map,k=key(p);p.want=k;
+ if(!map._luHooked){map._luHooked=true;map.on("movestart",()=>hidePrefetch(p));map.on("moveend",()=>map.once("idle",()=>prefetch(p)))}
+ if(!k){for(const id of luIds(map))map.setPaintProperty(id,"raster-opacity",0);p.cur=null;prune(p);return}
+ const id=ensure(map,k);map.setLayoutProperty(id,"visibility","visible");let fin=false;
+ const done=()=>{if(fin||p.want!==k)return;fin=true;map.off("sourcedata",chk);
+  map.moveLayer(id);for(const l of luIds(map))map.setPaintProperty(l,"raster-opacity",l===id?alpha:0);
+  p.cur=k;prune(p);prefetch(p)};
+ const chk=()=>{if(p.want!==k){map.off("sourcedata",chk);return}if(map.isSourceLoaded(id))done()};
+ if(map.isSourceLoaded(id))done();else{map.on("sourcedata",chk);setTimeout(done,3000)}}   // 3 秒たってもそろわなければ、読めた分で切り替える
 async function setMode(t){two=t;
  for(const b of document.querySelectorAll("#g_m button"))b.setAttribute("aria-pressed",b.dataset.v===(t?"2":"1"));
  document.getElementById("col1").hidden=!t;document.getElementById("maps").classList.toggle("two",t);
@@ -217,7 +239,7 @@ fetch("meta.json",{cache:"no-cache"}).then(r=>r.json()).then(async m=>{M=m;
  await whenStyle(P[0].map);   // loaded() はタイルの読み込み中に false になるので、スタイルの読み込みで判定する
  P[0].ready=true;show(P[0]);
  if(!hadHash)P[0].map.fitBounds([[128.5,30.5],[146,45.6]],{padding:8,animate:false})});
-document.getElementById("alpha").oninput=e=>{alpha=+e.target.value;for(const p of P)if(p.map&&p.map.getLayer("lu"))p.map.setPaintProperty("lu","raster-opacity",alpha)};
+document.getElementById("alpha").oninput=e=>{alpha=+e.target.value;for(const p of P)if(p.map&&p.cur&&p.map.getLayer(sid(p.cur)))p.map.setPaintProperty(sid(p.cur),"raster-opacity",alpha)};
 }
 </script>
 </body>
